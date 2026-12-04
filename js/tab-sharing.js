@@ -6,7 +6,7 @@ const SH_FILES = { none: "Nenhum", read: "Somente leitura", write: "Leitura e es
 const RANK = { basic: 1, full: 2, owner: 3 };
 
 // Cada aba do painel exige um nível (ou o de arquivos). Quem recebeu o servidor só vê as abas que pode usar.
-const TAB_NEED = { options: "full", software: "full", content: "full", worlds: "full", backups: "full", files: "files_read", sharing: "basic" };
+const TAB_NEED = { options: "full", software: "full", content: "full", worlds: "full", backups: "full", apps: "full", files: "files_read", sharing: "basic" };
 
 function applyRole() {
   const role = server.role || "owner";

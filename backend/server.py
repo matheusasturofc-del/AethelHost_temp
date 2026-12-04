@@ -36,6 +36,7 @@ import drive  # noqa: E402
 import explore  # noqa: E402
 import images  # noqa: E402
 import accounts  # noqa: E402
+import apps  # noqa: E402
 import auth  # noqa: E402
 import capacity  # noqa: E402
 import captcha  # noqa: E402
@@ -1203,6 +1204,22 @@ def api_content_toggle(query, body, sid):
 def api_content_delete(query, body, sid):
     content.delete(_content_server(sid, mutate=True), str(body.get("name", "")))
     return 200, {"ok": True}
+
+
+def api_apps_get(query, body, sid):
+    return 200, apps.state(find_server(sid))
+
+
+def api_apps_set(query, body, sid):
+    """Aplica um pack da aba Apps: instala/remove os plugins ou mods dele. Só com o servidor desligado."""
+    _require_offline(sid, "trocar o pack")
+    result = apps.apply(find_server(sid), body.get("pack"), body.get("mode"), body.get("features"))
+    with DB_LOCK:
+        servers = db_load()
+        server = _pick(servers, sid)
+        server["app"] = result.pop("app")
+        db_save(servers)
+    return 200, {**result, "state": apps.state(server)}
 
 
 def api_icon_get(query, body, sid):
@@ -2897,6 +2914,8 @@ ROUTES = [
     ("GET", r"^/api/software/([a-z]{1,20})/versions$", api_software_versions),
     ("POST", rf"^/api/servers/{ID}/software$", api_software_set),
     ("GET", rf"^/api/servers/{ID}/content$", api_content_list),
+    ("GET", rf"^/api/servers/{ID}/apps$", api_apps_get),
+    ("POST", rf"^/api/servers/{ID}/apps$", api_apps_set),
     ("GET", rf"^/api/servers/{ID}/content/search$", api_content_search),
     ("GET", rf"^/api/servers/{ID}/content/project$", api_content_project),
     ("GET", rf"^/api/servers/{ID}/content/versions$", api_content_versions),
@@ -2943,6 +2962,7 @@ ROUTES = [
 NEED = {
     **{f: "basic" for f in (api_get, api_start, api_stop, api_console, api_icon_get, api_players, api_shares_list, api_share_leave)},
     **{f: "full" for f in (api_command, api_players_action, api_patch, api_icon_set, api_icon_reset, api_software_set, api_public_set,
+                           api_apps_get, api_apps_set,
                            api_content_list, api_content_search, api_content_project, api_content_versions, api_content_install, api_content_upload, api_content_toggle, api_content_delete,
                            api_worlds, api_world_use, api_world_create, api_world_delete, api_world_download, api_world_upload,
                            api_backups, api_backup_create, api_backup_restore, api_backup_delete, api_backup_download,
@@ -2960,7 +2980,7 @@ GUEST_BLOCKED = {api_account_name, api_account_bio, api_account_avatar_set, api_
                  api_account_banner_set, api_account_banner_image, api_auth_profile,
                  api_account_unlink, api_account_password_start, api_account_email_start, api_account_verify, api_account_resend,
                  api_account_phone_start, api_account_phone_remove, api_account_telegram_start, api_account_telegram_remove}
-UNVERIFY = {api_software_set, api_content_install, api_content_upload, api_content_toggle, api_content_delete}  # mexer nisso derruba o selo
+UNVERIFY = {api_software_set, api_apps_set, api_content_install, api_content_upload, api_content_toggle, api_content_delete}  # mexer nisso derruba o selo
 RAW_UPLOAD = {api_content_upload, api_icon_set, api_files_upload, api_account_avatar_set, api_account_banner_image}  # recebem o arquivo cru (octet-stream) em vez de JSON
 STREAM_UPLOAD = {api_world_upload}  # arquivos grandes: vão direto para o disco, sem ocupar a memória
 MAX_UPLOAD = 64 * 1024 * 1024

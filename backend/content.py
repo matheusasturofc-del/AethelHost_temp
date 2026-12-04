@@ -223,6 +223,26 @@ def _is_installed(server, pid, meta):
                for n, m in meta.items())
 
 
+def installed_projects(server):
+    """Ids do Modrinth dos projetos que estão na pasta do servidor agora (ligados ou desativados). Usado pela aba Apps."""
+    meta = _read_meta(server)
+    if _remote(server):
+        present = {n for n, _ in _rem().content_list(server, kind_of(server))}
+        here = lambda n: n in present or n + ".disabled" in present
+    else:
+        folder = folder_of(server)
+        here = lambda n: (folder / n).exists() or (folder / (n + ".disabled")).exists()
+    return {m.get("project") for n, m in meta.items() if here(n)}
+
+
+def remove_project(server, pid):
+    """Tira do servidor os arquivos de um projeto do Modrinth (as dependências ficam: outros mods podem usar)."""
+    with LOCK:
+        meta = _read_meta(server)
+        _remove_project_files(server, meta, pid)
+        _write_meta(server, meta)
+
+
 DEP_ORDER = {"required": 0, "optional": 1, "incompatible": 2, "embedded": 3}
 
 

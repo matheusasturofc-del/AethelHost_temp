@@ -301,6 +301,18 @@ Para o site (contas, painel, Explorar) ficar numa máquina só de painel e os se
 
 Todas as páginas têm `<meta name="google" content="notranslate">`: o Chrome não oferece mais "Traduzir esta página" (a tradução ruim do navegador atrapalhava). O idioma é escolhido pelo botão **PT | EN** do próprio site.
 
+## Apps (packs)
+
+Botão **Apps** no painel do servidor, embaixo de Backups (precisa de acesso Completo). Um **pack** deixa o servidor pronto para um estilo de jogo com um clique: o AethelHost instala os plugins/mods certos do Modrinth (com hash conferido, igual à aba Mods) e a aba vira o **painel daquele pack**, e o botão do menu passa a se chamar `.SMP`.
+
+- **.SMP** (servidores de sobrevivência): escolha o estilo.
+  - **Raiz (Unmodified):** Minecraft puro, sem /rtp, /tpa, /home… O painel traz atalhos para as regras (dificuldade, perder itens ao morrer, mobs quebrando blocos) e um aviso para todos os jogadores.
+  - **Modificado (Modified):** estilo Donut SMP. Escolha os recursos: **Teleporte e casas** (HuskHomes: /rtp, /tpa, /home, /spawn, /warp, /back), **Cargos e permissões** (LuckPerms), **Proteção de terreno** (GriefPrevention, só Paper/Purpur), **Túmulos** (AxGraves no Paper, Universal Graves no Fabric), **Lista de jogadores** (TAB), **Chat de voz** (Simple Voice Chat; precisa da porta UDP 24454 e do mod nos jogadores, desmarcado por padrão) e **Mundo pré-gerado** (Chunky). O painel mostra os comandos dos jogadores e tem ações rápidas que mandam comandos ao console: abrir o editor de cargos, tornar alguém admin ou VIP, dar blocos de proteção, pré-gerar 2.000/5.000 blocos, recarregar o TAB.
+  - Funciona em Paper, Purpur, Fabric e Quilt (o que não existe para o software fica desmarcado). Testado num Paper 1.21.11 de verdade: os 6 plugins padrão ligaram e as ações rápidas funcionaram.
+- **.GG** (servidores grandes, tipo Hypixel): aparece como **Em breve**.
+- Aplicar ou trocar de pack só com o servidor desligado. A troca só mexe nos projetos que o próprio pack instala: as dependências (Fabric API, Polymer…) e o que a pessoa instalou continuam. **Remover pack** tira os plugins do pack. Se o software mudar, o painel avisa o que falta e oferece **Reinstalar o que falta**.
+- O pack escolhido fica em `servers.json` (`app`). API: `GET /api/servers/<id>/apps` e `POST /api/servers/<id>/apps` com `{"pack": "smp"|"none", "mode": "unmodified"|"modified", "features": [...]}`. Aplicar um pack tira o selo Confiável do Explorar, como mexer em mods.
+
 ## Jogar
 
 Neste PC, use `localhost:PORTA` (a porta aparece no painel, começando em 25565).

@@ -42,6 +42,7 @@
       <button data-tab="files"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg><span>Arquivos</span></button>
       <button data-tab="worlds"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9S14.500 18.300 12 21c-2.500-2.700-3.800-5.700-3.800-9S9.500 5.700 12 3z"/></svg><span>Mundos</span></button>
       <button data-tab="backups"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 002 2h10a2 2 0 002-2V9M10 13h4"/></svg><span>Backups</span></button>
+      <button data-tab="apps"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg><span>Apps</span></button>
       <button id="sharingBtn" data-tab="sharing"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.300 10.800l7.400-3.600M8.300 13.200l7.400 3.600"/></svg><span>Acesso e Compartilhamento</span></button>
       <div class="side-foot"><button type="button" id="sideCollapse" aria-label="Recolher o menu" title="Recolher o menu">&laquo;</button></div>
     </aside>
@@ -272,6 +273,13 @@
         </div>
       </div>
 
+      <!-- Aba: Apps (packs). Dois jeitos: escolher um pack, ou o painel do pack que já está ativo -->
+      <div id="tab-apps" hidden>
+        <div class="error" id="apLoadErr"></div>
+        <div id="apChooser" hidden></div>
+        <div id="apDash" hidden></div>
+      </div>
+
       <!-- Aba: Acesso e Compartilhamento -->
       <div id="tab-sharing" hidden>
         <div class="card" style="margin-bottom:16px">
@@ -464,6 +472,7 @@
       $("contentBtn").hidden = !server.contentKind;
       if (!server.contentKind && !$("tab-content").hidden) document.querySelector("[data-tab=server]").click();
       if (typeof applyRole === "function") applyRole();  // quem recebeu o servidor só vê o que o nível permite
+      if (typeof apSideLabel === "function") apSideLabel();  // com um pack ativo, o botão Apps vira o nome do pack
       $("plan").textContent = server.plan === "vps" ? `VPS (${server.vps.provider})` : "Grátis";
 
       $("banner").textContent = server.node
@@ -676,7 +685,7 @@
     document.querySelectorAll(".side button[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".side button[data-tab]").forEach((b) => b.classList.toggle("active", b === btn));
-        ["server", "console", "players", "software", "content", "files", "worlds", "backups", "options", "sharing"]
+        ["server", "console", "players", "software", "content", "files", "worlds", "backups", "apps", "options", "sharing"]
           .forEach((t) => ($("tab-" + t).hidden = t !== btn.dataset.tab));
         const box = $("console");
         box.scrollTop = box.scrollHeight;
@@ -688,7 +697,7 @@
 
     // Carrega os dados da aba que acabou de abrir (e recarrega quando o idioma muda, para datas e textos novos).
     function openTabData(tab) {
-      const open = { options: openOptions, players: openPlayers, software: openSoftware, content: loadContent, files: openFiles, worlds: openWorlds, backups: openBackups, sharing: openSharing }[tab];
+      const open = { options: openOptions, players: openPlayers, software: openSoftware, content: loadContent, files: openFiles, worlds: openWorlds, backups: openBackups, apps: openApps, sharing: openSharing }[tab];
       if (open) open();
     }
     window.addEventListener("langchange", () => {
@@ -1270,6 +1279,7 @@
   <script src="js/tab-files.js"></script>
   <script src="js/tab-worlds.js"></script>
   <script src="js/tab-backups.js"></script>
+  <script src="js/tab-apps.js"></script>
   <script src="js/options-labels.js"></script>
   <script src="js/tab-options.js"></script>
   <script src="js/tab-public.js"></script>
