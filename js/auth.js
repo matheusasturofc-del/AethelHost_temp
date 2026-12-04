@@ -115,11 +115,12 @@
       return;
     }
     const pop = h("div", { class: "user-pop", role: "menu", hidden: true },
-      h("div", { class: "who" }, h("b", { translate: "no" }, user.name), user.username ? h("span", { translate: "no" }, "@" + user.username) : null),
+      h("div", { class: "who" }, h("b", { translate: "no" }, user.name), user.username ? h("span", { translate: "no" }, "@" + user.username) : null,
+        user.guest ? h("span", { class: "badge", style: "margin-left:6px" }, "Convidado") : null),
       h("a", { class: "only-mobile", href: "servers.html", role: "menuitem" }, "Servidores"),
       h("a", { class: "only-mobile", href: "support.html", role: "menuitem" }, "Suporte"),
       h("a", { href: "profile.html", role: "menuitem" }, "Ver perfil"),
-      h("a", { href: "settings.html", role: "menuitem" }, "Editar perfil"),
+      user.guest ? h("a", { href: "login.html", role: "menuitem" }, "Criar conta ou entrar") : h("a", { href: "settings.html", role: "menuitem" }, "Editar perfil"),
       user.admin ? h("a", { href: "admin.html", role: "menuitem" }, "Administração") : null,
       h("button", { class: "danger", type: "button", role: "menuitem", onclick: async () => {
         try { await api("POST", "/auth/logout"); } catch { /* sai mesmo assim */ }
@@ -135,7 +136,7 @@
     });
     document.addEventListener("click", (ev) => { if (!pop.contains(ev.target)) close(); });
     document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") close(); });
-    mountBell(nav);
+    if (!user.guest) mountBell(nav);  // convidado não recebe convites nem avisos
     nav.append(h("div", { class: "user-menu" }, btn, pop));
   }
 
@@ -158,6 +159,14 @@
       location.replace("login.html?next=" + encodeURIComponent("/" + page + location.search));
       return;
     }
+    if (user && user.guest && page === "settings.html") {  // convidado não muda o perfil
+      location.replace("profile.html");
+      return;
+    }
     mountMenu(user);
+    if (user && user.guest && page !== "login.html") {
+      document.body.prepend(h("div", { class: "guest-bar" }, "Você está como convidado: dá para ver tudo, mas não para postar, criar servidores ou mudar o perfil. ",
+        h("a", { href: "login.html" }, "Criar conta ou entrar")));
+    }
   })();
 })();

@@ -27,6 +27,14 @@ Para usar o painel é preciso entrar com uma conta: **Google, Microsoft, GitHub,
 
 Use sempre `127.0.0.1` (não `localhost`): o AethelHost redireciona para ele, e o cookie de login é ligado a esse endereço. Se um dia o site for para a internet, use o endereço público (https) no registro e em `BASE_URL` (`backend/server.py`).
 
+### Modo convidado
+
+Na página de login, **Entrar como convidado** pede só um nome de usuário (mesmas regras do cadastro, e não pode ser um nome que já existe). O convidado vê o site como qualquer conta (Explorar, páginas dos servidores, perfis, Suporte), mas **não muda nada**: o backend recusa todo POST/PATCH/DELETE de convidado (postar, criar servidor, mudar nome, foto ou biografia, responder convites…), menos sair, entrar de verdade e criar conta. Ele também não conecta logins, não liga o Google Drive, não configura nada e não ganha chave SSH.
+
+- Convidados ficam **só na memória**: não vão para `data/users.json`, não contam como conta e somem ao **Sair**, depois de **24 horas** ou quando o backend reinicia (o nome volta a ficar livre).
+- No máximo 500 convidados ao mesmo tempo. Se o captcha estiver configurado, ele também é pedido aqui.
+- Aparece um aviso no topo de todas as páginas e a etiqueta **Convidado** no menu, com o atalho **Criar conta ou entrar**.
+
 ### E-mail e senha
 
 Na página de login aparecem os serviços configurados e, depois de um **ou**, o formulário de e-mail e senha, com **Criar conta** embaixo.

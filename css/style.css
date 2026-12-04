@@ -899,3 +899,7 @@ a.plain { color: inherit; }
 .field textarea { width: 100%; resize: vertical; min-height: 70px; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; }
 .field textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 #stBioCount { text-align: right; }
+
+/* Aviso do modo convidado (topo de todas as páginas) */
+.guest-bar { background: var(--surface-2); border-bottom: 1px solid var(--border); color: var(--muted); font-size: 14px; text-align: center; padding: 8px 16px; }
+.guest-bar a { color: var(--accent); font-weight: 600; }

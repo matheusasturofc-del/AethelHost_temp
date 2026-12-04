@@ -2094,6 +2094,16 @@ def api_auth_profile(query, body):
     return 200, {"user": auth.public_user(user)}
 
 
+def api_auth_guest(query, body):
+    """Entrar como convidado: só com um nome de usuário. Vê o site como qualquer conta, mas não muda nada."""
+    captcha.require(body.get("captcha"))
+    username = body.get("username")
+    accounts.check_username(username)
+    auth.logout(getattr(CTX, "cookie", None))  # quem já estava logado sai dessa sessão
+    user, token = auth.create_guest(username)
+    return 200, Reply({"ok": True, "user": auth.self_user(user)}, [auth.session_cookie(token, auth.GUEST_SECONDS)])
+
+
 def api_auth_logout(query, body):
     auth.logout(getattr(CTX, "cookie", None))
     return 200, Reply({"ok": True}, [auth.CLEAR_SESSION])
@@ -2860,6 +2870,7 @@ ROUTES = [
     ("GET", r"^/api/auth/me$", api_auth_me),
     ("POST", r"^/api/auth/profile$", api_auth_profile),
     ("POST", r"^/api/auth/logout$", api_auth_logout),
+    ("POST", r"^/api/auth/guest$", api_auth_guest),
     ("GET", r"^/api/auth/config$", api_auth_config),
     ("POST", r"^/api/auth/config$", api_auth_config_save),
     ("GET", r"^/api/meta$", api_meta),
@@ -2933,10 +2944,13 @@ NEED = {
     **{f: "files_read" for f in (api_files_list, api_files_read, api_files_download)},
     **{f: "files_write" for f in (api_files_write, api_files_upload, api_files_mkdir, api_files_delete, api_files_rename)},
 }
-PUBLIC = { api_auth_providers, api_auth_me, api_auth_logout, api_auth_config, api_auth_config_save,
+PUBLIC = { api_auth_providers, api_auth_me, api_auth_logout, api_auth_guest, api_auth_config, api_auth_config_save,
           api_pw_register, api_pw_login, api_pw_resend, api_pw_verify, api_mail_get, api_mail_save, api_mail_test,
           api_captcha_config, api_captcha_get, api_captcha_save, api_pw_forgot, api_pw_reset,
           api_sms_get, api_sms_save, api_sms_test, api_telegram_get, api_telegram_save}  # não exigem login
+# Convidados só olham: qualquer POST/PATCH/DELETE é barrado, menos sair e entrar de verdade (ou criar conta).
+GUEST_OK = {api_auth_logout, api_auth_guest, api_pw_register, api_pw_login, api_pw_resend, api_pw_verify, api_pw_forgot, api_pw_reset}
+GUEST_BLOCKED_GET = {api_vps_key}  # GET que cria coisa (a chave SSH da conta)
 UNVERIFY = {api_software_set, api_content_install, api_content_upload, api_content_toggle, api_content_delete}  # mexer nisso derruba o selo
 RAW_UPLOAD = {api_content_upload, api_icon_set, api_files_upload, api_account_avatar_set, api_account_banner_image}  # recebem o arquivo cru (octet-stream) em vez de JSON
 STREAM_UPLOAD = {api_world_upload}  # arquivos grandes: vão direto para o disco, sem ocupar a memória
@@ -2999,6 +3013,8 @@ class Handler(BaseHTTPRequestHandler):
         action, pid = m.groups()
         query = parse_qs(parsed.query)
         me = current_user()
+        if me and me.get("guest"):
+            me = None  # convidado não conecta logins: entrar por um serviço vira um login normal
         try:
             if action == "login":
                 url, bind = auth.begin(pid, BASE_URL, _first(query, "next"))
@@ -3024,7 +3040,7 @@ class Handler(BaseHTTPRequestHandler):
         """/auth/drive/start vai ao Google pedir acesso ao Drive; /auth/drive/callback é para onde ele devolve."""
         query = parse_qs(parsed.query)
         me = current_user()
-        if not me:
+        if not me or me.get("guest"):
             return self._redirect(f"{BASE_URL}/login.html")
 
         def back(server_id, **params):  # volta para a aba Backups do servidor de onde a pessoa saiu
@@ -3154,6 +3170,8 @@ class Handler(BaseHTTPRequestHandler):
         fn, groups = route
         if fn not in PUBLIC and not current_user():
             raise ApiError(401, "Faça login para continuar.", {"needLogin": True})  # só este 401 significa "sessão acabou"
+        if (current_user() or {}).get("guest") and (method != "GET" or fn in GUEST_BLOCKED_GET) and fn not in GUEST_OK:
+            raise ApiError(403, "Convidados só podem olhar. Crie uma conta para postar, criar servidores ou mudar o perfil.", {"guest": True})
         CTX.need = NEED.get(fn, "owner")
         if groups and parsed.path.startswith("/api/servers/"):
             _pick(db_load(), groups[0])  # 404 se não tem acesso, 403 se o nível não basta
