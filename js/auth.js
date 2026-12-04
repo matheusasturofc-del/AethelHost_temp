@@ -123,6 +123,7 @@
       user.guest ? h("a", { href: "login.html", role: "menuitem" }, "Criar conta ou entrar") : h("a", { href: "settings.html", role: "menuitem" }, "Editar perfil"),
       user.admin ? h("a", { href: "admin.html", role: "menuitem" }, "Administração") : null,
       h("button", { class: "danger", type: "button", role: "menuitem", onclick: async () => {
+        if (user.guest && !confirm("A conta de convidado não tem senha: se sair, você não volta mais para ela nem para os servidores dela. Sair mesmo assim?")) return;
         try { await api("POST", "/auth/logout"); } catch { /* sai mesmo assim */ }
         location.href = "index.html";
       } }, "Sair"));
@@ -136,7 +137,7 @@
     });
     document.addEventListener("click", (ev) => { if (!pop.contains(ev.target)) close(); });
     document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") close(); });
-    if (!user.guest) mountBell(nav);  // convidado não recebe convites nem avisos
+    mountBell(nav);
     nav.append(h("div", { class: "user-menu" }, btn, pop));
   }
 
@@ -165,7 +166,7 @@
     }
     mountMenu(user);
     if (user && user.guest && page !== "login.html") {
-      document.body.prepend(h("div", { class: "guest-bar" }, "Você está como convidado: dá para ver tudo, mas não para postar, criar servidores ou mudar o perfil. ",
+      document.body.prepend(h("div", { class: "guest-bar" }, "Você está como convidado: dá para fazer tudo, menos mudar o nome e personalizar o perfil. ",
         h("a", { href: "login.html" }, "Criar conta ou entrar")));
     }
   })();

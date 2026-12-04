@@ -148,7 +148,7 @@
       const none = !configured.length && !pwEnabled;
       $("lgHint").hidden = !none;
       $("lgHint").textContent = none ? (canSetup ? "Nenhum login foi configurado ainda. Configure um abaixo para poder entrar." : "Nenhum login foi configurado ainda. Peça ao administrador para configurar.") : "";
-      show("Entrar no AethelHost", guest ? "Você está como convidado. Entre ou crie uma conta para postar, criar servidores e mudar o perfil." : "Entre com um serviço que você já usa ou com o seu e-mail.", ...nodes);
+      show("Entrar no AethelHost", guest ? "Você está como convidado. Entre ou crie uma conta para poder mudar o nome e personalizar o perfil." : "Entre com um serviço que você já usa ou com o seu e-mail.", ...nodes);
     }
 
     // ---- tela: convidado (só um nome de usuário; olha tudo, mas não muda nada)
@@ -158,7 +158,7 @@
       const user = formField("Nome de usuário", "username", { autocomplete: "off", max: 20, placeholder: "ex.: steve_2026", lower: true, hint: "De 3 a 20 letras minúsculas, números, ponto, hífen ou _." });
       const cap = captchaField();
       const go = h("button", { class: "btn btn-primary btn-block", type: "submit" }, "Entrar como convidado");
-      show("Entrar como convidado", "Convidados veem o site normalmente, mas não podem postar, criar servidores nem mudar o nome. A sessão dura 24 horas.",
+      show("Entrar como convidado", "Convidados podem fazer tudo, menos mudar o nome e personalizar o perfil. A conta não tem senha: se você sair, não volta mais para ela.",
         h("form", { class: "login-form", onsubmit: submitter(go,
           () => api("POST", "/auth/guest", { username: user.input.value, captcha: cap.getToken() }),
           () => goNext(), () => cap.reset()) }, user.box, cap.box, go),

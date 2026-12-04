@@ -29,11 +29,12 @@ Use sempre `127.0.0.1` (não `localhost`): o AethelHost redireciona para ele, e 
 
 ### Modo convidado
 
-Na página de login, **Entrar como convidado** pede só um nome de usuário (mesmas regras do cadastro, e não pode ser um nome que já existe). O convidado vê o site como qualquer conta (Explorar, páginas dos servidores, perfis, Suporte), mas **não muda nada**: o backend recusa todo POST/PATCH/DELETE de convidado (postar, criar servidor, mudar nome, foto ou biografia, responder convites…), menos sair, entrar de verdade e criar conta. Ele também não conecta logins, não liga o Google Drive, não configura nada e não ganha chave SSH.
+Na página de login, **Entrar como convidado** pede só um nome de usuário (mesmas regras do cadastro, e não pode ser um nome que já existe). O convidado **faz tudo** que uma conta normal faz (criar e ligar servidores, Explorar, Suporte, compartilhar, backups…), **menos mudar o nome e personalizar o perfil**: o backend recusa mudar nome, biografia, foto e banner, e também conectar logins ou mexer em senha, e-mail, celular e Telegram. O tema claro/escuro continua livre.
 
-- Convidados ficam **só na memória**: não vão para `data/users.json`, não contam como conta e somem ao **Sair**, depois de **24 horas** ou quando o backend reinicia (o nome volta a ficar livre).
-- No máximo 500 convidados ao mesmo tempo. Se o captcha estiver configurado, ele também é pedido aqui.
-- Aparece um aviso no topo de todas as páginas e a etiqueta **Convidado** no menu, com o atalho **Criar conta ou entrar**.
+- O convidado é uma conta salva em `data/users.json` (com `"guest": true`), então continua existindo quando o backend reinicia. Ele nunca vira administrador, mesmo sendo a primeira conta.
+- A conta **não tem senha**: quem clica em **Sair** (o site pede confirmação) ou perde o cookie não volta mais para ela nem para os servidores dela. A sessão dura 14 dias, como as outras.
+- No máximo 30 convidados novos por hora. Se o captcha estiver configurado, ele também é pedido aqui.
+- Aparece um aviso no topo de todas as páginas e a etiqueta **Convidado** no menu, com o atalho **Criar conta ou entrar**. A página Editar perfil leva para Ver perfil.
 
 ### E-mail e senha
 

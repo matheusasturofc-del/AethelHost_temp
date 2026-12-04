@@ -32,8 +32,6 @@ BANNER_PRESETS = ("green", "blue", "purple", "orange", "red", "gray")  # o prime
 SESSION_COOKIE = "bh_session"
 BIND_COOKIE = "bh_oauth"
 SESSION_SECONDS = 14 * 24 * 3600
-GUEST_SECONDS = 24 * 3600
-MAX_GUESTS = 500
 PENDING_SECONDS = 600
 LOCK = threading.RLock()
 
@@ -156,7 +154,7 @@ def setup_allowed(user):
     """Configurar os logins: na primeira vez qualquer um (o computador é seu); depois só o administrador."""
     if user and user.get("guest"):
         return False  # convidado nunca configura nada
-    return not _users or bool(user and user.get("admin"))
+    return not _has_real_users() or bool(user and user.get("admin"))
 
 
 def config_view(redirect_base):
@@ -320,7 +318,7 @@ def _upsert_user(pid, profile):
         user = next((u for u in _users.values() if (pid, profile["sub"]) in identities(u)), None)
         fresh = user is None
         if fresh:
-            user = {"id": uuid.uuid4().hex[:12], "provider": pid, "sub": profile["sub"], "admin": not _users,
+            user = {"id": uuid.uuid4().hex[:12], "provider": pid, "sub": profile["sub"], "admin": not _has_real_users(),
                     "created": time.strftime("%Y-%m-%dT%H:%M:%S")}
             _users[user["id"]] = user
         if not user.get("username"):  # depois de escolher o perfil, o nome é da pessoa (o serviço não o sobrescreve mais)
@@ -431,11 +429,30 @@ def create_user(fields):
     """Conta nova (cadastro com e-mail). A primeira conta do sistema é a administradora e fica com os servidores antigos."""
     with LOCK:
         now = time.strftime("%Y-%m-%dT%H:%M:%S")
-        user = {"id": uuid.uuid4().hex[:12], "admin": not _users, "created": now, "avatar": "", **fields}
+        user = {"id": uuid.uuid4().hex[:12], "admin": not _has_real_users(), "created": now, "avatar": "", **fields}
         _users[user["id"]] = user
         _write(USERS_FILE, list(_users.values()))
     if user["admin"] and on_first_user:
         on_first_user(user)
+    return user
+
+
+def _has_real_users():
+    """Se já existe alguma conta de verdade (convidados não contam: nunca viram administradores)."""
+    return any(not u.get("guest") for u in _users.values())
+
+
+def create_guest(username):
+    """Convidado: conta salva como as outras, criada só com um nome de usuário já validado. Pode fazer tudo,
+    menos mudar o nome e personalizar o perfil (server.py barra). Não tem senha: quem sai não volta mais para ela."""
+    with LOCK:
+        if find_by_username(username):
+            raise ContentError(400, "Este nome de usuário já está em uso. Escolha outro.")
+        user = {"id": uuid.uuid4().hex[:12], "guest": True, "admin": False, "provider": "guest", "sub": "",
+                "name": username, "username": username, "email": "", "avatar": "",
+                "created": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        _users[user["id"]] = user
+        _write(USERS_FILE, list(_users.values()))
     return user
 
 
@@ -463,13 +480,13 @@ def touch_login(user):
         _write(USERS_FILE, list(_users.values()))
 
 
-def new_session(user_id, seconds=SESSION_SECONDS):
+def new_session(user_id):
     token = secrets.token_urlsafe(32)
     with LOCK:
         now = time.time()
         for k in [k for k, v in _sessions.items() if v["exp"] < now]:
             del _sessions[k]
-        _sessions[_hash(token)] = {"user": user_id, "exp": now + seconds}
+        _sessions[_hash(token)] = {"user": user_id, "exp": now + SESSION_SECONDS}
         _write(SESSIONS_FILE, _sessions)
     return token
 
@@ -493,7 +510,7 @@ def user_from_cookie(header):
         s = _sessions.get(_hash(token))
         if not s or s["exp"] < time.time():
             return None
-        return _users.get(s["user"]) or _guests.get(s["user"])
+        return _users.get(s["user"])
 
 
 def bind_from_cookie(header):
@@ -504,33 +521,8 @@ def logout(header):
     token = _cookie_value(header, SESSION_COOKIE)
     if token:
         with LOCK:
-            s = _sessions.pop(_hash(token), None)
-            if s is not None:
-                _guests.pop(s["user"], None)  # convidado que sai libera o nome
+            if _sessions.pop(_hash(token), None) is not None:
                 _write(SESSIONS_FILE, _sessions)
-
-
-# ---------------------------------------------------------------- convidados
-# Entram só com um nome de usuário. Ficam na memória (não vão para users.json) e somem ao sair, em 24 horas
-# ou quando o backend reinicia. Veem o site como qualquer conta, mas server.py barra tudo que muda alguma coisa.
-_guests = {}
-
-
-def create_guest(username):
-    """Convidado novo com o nome de usuário já validado. Devolve (conta, token da sessão)."""
-    with LOCK:
-        now = time.time()
-        for gid in [g for g, u in _guests.items() if u["exp"] < now]:
-            del _guests[gid]
-        if len(_guests) >= MAX_GUESTS:
-            raise ContentError(429, "Muitos convidados ao mesmo tempo. Tente de novo mais tarde ou crie uma conta.")
-        if find_by_username(username) or any(u["username"] == username for u in _guests.values()):
-            raise ContentError(400, "Este nome de usuário já está em uso. Escolha outro.")
-        user = {"id": uuid.uuid4().hex[:12], "guest": True, "admin": False, "provider": "guest", "sub": "",
-                "name": username, "username": username, "email": "", "avatar": "",
-                "created": time.strftime("%Y-%m-%dT%H:%M:%S"), "exp": now + GUEST_SECONDS}
-        _guests[user["id"]] = user
-    return user, new_session(user["id"], GUEST_SECONDS)
 
 
 def self_user(user):
@@ -677,8 +669,8 @@ def public_user(user):
             "needsProfile": not user.get("username")}  # conta criada por um serviço: falta escolher nome exibido e usuário
 
 
-def session_cookie(token, seconds=SESSION_SECONDS):
-    return f"{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={seconds}"
+def session_cookie(token):
+    return f"{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_SECONDS}"
 
 
 def bind_cookie(value):

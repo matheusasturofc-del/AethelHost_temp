@@ -2094,14 +2094,21 @@ def api_auth_profile(query, body):
     return 200, {"user": auth.public_user(user)}
 
 
+GUEST_PER_HOUR = 30
+
+
 def api_auth_guest(query, body):
-    """Entrar como convidado: só com um nome de usuário. Vê o site como qualquer conta, mas não muda nada."""
+    """Entrar como convidado: só com um nome de usuário. Faz tudo, menos mudar o nome e personalizar o perfil."""
     captcha.require(body.get("captcha"))
     username = body.get("username")
     accounts.check_username(username)
+    wait = accounts._wait_for("guest:*", GUEST_PER_HOUR, 3600)  # convidado vira conta salva: sem enxurrada
+    if wait:
+        raise ApiError(429, f"Muitos convidados novos agora. Espere {accounts._wait_text(wait)} ou crie uma conta.")
     auth.logout(getattr(CTX, "cookie", None))  # quem já estava logado sai dessa sessão
-    user, token = auth.create_guest(username)
-    return 200, Reply({"ok": True, "user": auth.self_user(user)}, [auth.session_cookie(token, auth.GUEST_SECONDS)])
+    user = auth.create_guest(username)
+    accounts._hit("guest:*")
+    return 200, Reply({"ok": True, "user": auth.self_user(user)}, [auth.session_cookie(auth.new_session(user["id"]))])
 
 
 def api_auth_logout(query, body):
@@ -2948,9 +2955,11 @@ PUBLIC = { api_auth_providers, api_auth_me, api_auth_logout, api_auth_guest, api
           api_pw_register, api_pw_login, api_pw_resend, api_pw_verify, api_mail_get, api_mail_save, api_mail_test,
           api_captcha_config, api_captcha_get, api_captcha_save, api_pw_forgot, api_pw_reset,
           api_sms_get, api_sms_save, api_sms_test, api_telegram_get, api_telegram_save}  # não exigem login
-# Convidados só olham: qualquer POST/PATCH/DELETE é barrado, menos sair e entrar de verdade (ou criar conta).
-GUEST_OK = {api_auth_logout, api_auth_guest, api_pw_register, api_pw_login, api_pw_resend, api_pw_verify, api_pw_forgot, api_pw_reset}
-GUEST_BLOCKED_GET = {api_vps_key}  # GET que cria coisa (a chave SSH da conta)
+# Convidados fazem tudo, menos mudar o nome e personalizar o perfil (e mexer na segurança de uma conta sem senha).
+GUEST_BLOCKED = {api_account_name, api_account_bio, api_account_avatar_set, api_account_avatar_reset,
+                 api_account_banner_set, api_account_banner_image, api_auth_profile,
+                 api_account_unlink, api_account_password_start, api_account_email_start, api_account_verify, api_account_resend,
+                 api_account_phone_start, api_account_phone_remove, api_account_telegram_start, api_account_telegram_remove}
 UNVERIFY = {api_software_set, api_content_install, api_content_upload, api_content_toggle, api_content_delete}  # mexer nisso derruba o selo
 RAW_UPLOAD = {api_content_upload, api_icon_set, api_files_upload, api_account_avatar_set, api_account_banner_image}  # recebem o arquivo cru (octet-stream) em vez de JSON
 STREAM_UPLOAD = {api_world_upload}  # arquivos grandes: vão direto para o disco, sem ocupar a memória
@@ -3040,7 +3049,7 @@ class Handler(BaseHTTPRequestHandler):
         """/auth/drive/start vai ao Google pedir acesso ao Drive; /auth/drive/callback é para onde ele devolve."""
         query = parse_qs(parsed.query)
         me = current_user()
-        if not me or me.get("guest"):
+        if not me:
             return self._redirect(f"{BASE_URL}/login.html")
 
         def back(server_id, **params):  # volta para a aba Backups do servidor de onde a pessoa saiu
@@ -3170,8 +3179,8 @@ class Handler(BaseHTTPRequestHandler):
         fn, groups = route
         if fn not in PUBLIC and not current_user():
             raise ApiError(401, "Faça login para continuar.", {"needLogin": True})  # só este 401 significa "sessão acabou"
-        if (current_user() or {}).get("guest") and (method != "GET" or fn in GUEST_BLOCKED_GET) and fn not in GUEST_OK:
-            raise ApiError(403, "Convidados só podem olhar. Crie uma conta para postar, criar servidores ou mudar o perfil.", {"guest": True})
+        if fn in GUEST_BLOCKED and (current_user() or {}).get("guest"):
+            raise ApiError(403, "Convidados não podem mudar o nome nem personalizar o perfil. Crie uma conta para isso.", {"guest": True})
         CTX.need = NEED.get(fn, "owner")
         if groups and parsed.path.startswith("/api/servers/"):
             _pick(db_load(), groups[0])  # 404 se não tem acesso, 403 se o nível não basta
